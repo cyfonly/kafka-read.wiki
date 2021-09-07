@@ -1,9 +1,4 @@
-#聊聊kafka-4：Consumer源码解析
 
----
-<font size='4'><center><B>Author： 成云峰 &nbsp; 2021/8/27</B></center></font>  
-
-[ToC]
 
 ```
 基于kafka-2.8.0
