@@ -77,14 +77,15 @@ kafka设计为异步发送架构：通过KafkaProducer发送出去的消息都�
 该设置将限制生产者将在单个请求中发送的batch数，以避免发送大请求。 这实际上也是最大未压缩 producerBatch 大小的上限。
 
 **通过以下 精简的Producer发送过程 有助于理解上面的参数：**
-![avatar](/producerflow.png)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/producerflow.png)
 
 
 <h2 id="3.2">3.2 KafkaProducer()</h2>
 
-![avatar](/kafkaProducer.png)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/kafkaProducer.png)  
 
-![avatar](/ProducerClient.png)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/ProducerClient.png)
+
 
 
 创建 KafkaProducer 时，如果没有配置 ``client.id`` 属性，则会自动设置一个值：
@@ -190,7 +191,7 @@ this.ioThread.start();
 ```
 实际的 Runnable 就是这里的 sender。继续看 sender 的 ``run()`` 方法。
 
-![avatar](/SenderRun.png)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/SenderRun.png)
 
 ``
 Sender.java
@@ -449,7 +450,7 @@ Kafka定义的 Selector 是 Kafka 对于 java 原生的 Selector 的功能增强
 
 <h2 id="3.3">3.3 send()</h3>
 
-![avatar](/producerSend.png)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/producerSend.png)
 
 ``KafkaProducer.java``
 ```
@@ -862,4 +863,5 @@ public synchronized TransactionalRequestResult beginAbort() {
 
 状态流转如下图所示：  
 
-![avatar](/txnstatus.png)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/txnstatus.png)
+
