@@ -1,5 +1,5 @@
 # 聊聊kafka-2：Broker架构
-* [二、Broker](#2)
+* [二、Broker架构](#2)
     * [2.1 ZoooKeeper节点信息](#2.1)
     * [2.2 GroupCoordinator](#2.2)
         * [2.2.1 rebalance](#2.2.1)
@@ -11,7 +11,7 @@
 基于kafka-2.8.0
 ```
 
-<h1 id="2">二、Broker</h1>
+<h1 id="2">二、Broker架构</h1>
 
 ![](https://github.com/cyfonly/kafka-read/blob/main/pictures/broker.png)
 
