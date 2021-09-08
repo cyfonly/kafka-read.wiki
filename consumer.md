@@ -92,7 +92,7 @@ session.timeout.ms是个"逻辑"指标，它指定了一个阈值---10秒，在�
 
 <h2 id="4.2">4.2 KafkaConsumer()</h2>
 
-![avatar](/consumerarch.jpeg)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/consumerarch.jpeg)
 
 **client.id**  
 
@@ -210,7 +210,7 @@ synchronized Long partitionLag(TopicPartition tp, IsolationLevel isolationLevel)
 
 以上几个对象之间的关系如下图：
 
-![avatar](/positions.png)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/positions.png)
 
 
 
@@ -229,7 +229,7 @@ this.assignors = PartitionAssignorAdapter.getAssignorInstances(config.getList("p
 ```
 一个分区只能被同一个消费组（ConsumerGroup）内的一个消费者消费，而分区分配逻辑基于分区分配策略来实施。例如：
 
-![avatar](/consumerAssign.png)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/consumerAssign.png)
 
 分区分配策略通过 ``partition.assignment.strategy`` 设置，总共有以下几种：
 - **RangeAssignor**（默认值）  
@@ -280,8 +280,9 @@ RoundRobinAssignor策略的原理是将消费组内所有消费者以及消费�
 
 可以看到，在Consumer订阅相同的多个Topic的情况下，分配到的分区数的差值不会超过1。
 
-对于订阅组内消费者订阅Topic不一致的情况：假设有三个消费者分别为C0、C1、C2，有3个Topic T0、T1、T2，分别拥有1、2、3个分区，并且C0订阅T0，C1订阅T0和T1，C2订阅T0、T1、T2，那么RoundRobinAssignor的分配结果如下：
-![avatar](/rrassign.jpeg)
+对于订阅组内消费者订阅Topic不一致的情况：假设有三个消费者分别为C0、C1、C2，有3个Topic T0、T1、T2，分别拥有1、2、3个分区，并且C0订阅T0，C1订阅T0和T1，C2订阅T0、T1、T2，那么RoundRobinAssignor的分配结果如下：  
+
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/rrassign.jpeg)
 
 **看上去分配已经尽量的保证均衡了，不过可以发现C2承担了4个分区的消费而C1订阅了T1，是不是把T1P1交给C1消费能更加的均衡呢？**
 
@@ -318,7 +319,7 @@ StickyAssignor分区策略遵循以下原则：
 消费者C2：t1p0、t2p1、t0p1、t3p1
 ```
 
-![avatar](/stickyAssign.jpeg)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/stickyAssign.jpeg)
 
 可以看到分配结果中保留了上一次分配中对于消费者C0和C2的所有分配结果，并将原来消费者C1的“负担”分配给了剩余的两个消费者C0和C2，最终C0和C2的分配还保持了均衡。
 
@@ -327,7 +328,7 @@ StickyAssignor分区策略遵循以下原则：
 - 3个Topic：T0、T1、T2，它们分别有1、2、3个分区
 - C0订阅T0；C1订阅T0、T1；C2订阅T0、T1、T2
 
-![avatar](/stickyAssign2.jpeg)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/stickyAssign2.jpeg)
 
 从分配结果可以看出，StickyAssignor 是比 RangeAssignor 和RoundRobinAssignor更好的分配方式（当然它的实现也更加的复杂）。
 
