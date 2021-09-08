@@ -1,30 +1,44 @@
+# 聊聊kafka-4：Consumer源码解析
+* [四、Consumer源码解析](#4)
+    * [4.1 核心参数](#4.1)
+    * [4.2 KafkaConsumer()](#4.2)
+    * [4.3 subscribe()](#4.3)
+    * [4.4 poll()](#4.4)
+    * [4.5 close()](#4.5)
+
 
 
 ```
 基于kafka-2.8.0
 ```
 
-## 四、Consumer
+<h1 id="4">四、Consumer</h1>
 
-### 4.2.1 核心参数
+<h2 id="4.1">4.1 核心参数</h2>
 
-<font color='blue' size='4'><B>enable.auto.commit</B></font>
+**enable.auto.commit**  
+
 默认为true，表示由Consumer客户端自动提交offset。
 对于有较强 “精确处理一次” 语义需求的用户来说，最好将该参数设置为 false，由用户自行处理位移提交问题。
 
-<font color='blue' size='4'><B>auto.commit.interval.ms</B></font>
+**auto.commit.interval.ms**  
+
 自动提交commit的时间间隔。
 
-<font color='blue' size='4'><B>fetch.max.bytes</B></font>
+**fetch.max.bytes**  
+
 控制单次从broker fetch 消息的的最大字节数。
 
-<font color='blue' size='4'><B>max.partition.fetch.bytes</B></font>
+**max.partition.fetch.bytes**  
+
 控制单次从broker fetch 消息时单个partition中取得的消息最大字节数。
 
-<font color='blue' size='4'><B>max.poll.records</B></font>
+**max.poll.records**  
+
 控制单次 poll 调用返回的最大消息记录数，即业务逻辑上每次需要处理的数量。
 
-<font color='blue' size='4'><B>auto.offset.reset</B></font>
+**auto.offset.reset**  
+
 用于控制Consumer消费消息的策略，有三个取值：
 - earliest
 - latest
@@ -40,11 +54,13 @@
 ```
 
 
-<font color='blue' size='4'><B>session.timeout.ms</B></font>
+**session.timeout.ms**  
+
 GroupCoordinator检测consumer发生崩溃所需的时间。一个consumer group里面的某个consumer挂掉了，最长需要 ``session.timeout.ms`` 秒检测出来。
 
 
-<font color='blue' size='4'><B>heartbeat.interval.ms</B></font>
+**heartbeat.interval.ms**  
+
 每个consumer 都会根据 ``heartbeat.interval.ms`` 参数指定的时间周期性地向GroupCoordinator 发送 hearbeat，GroupCoordinator 会给各个consumer响应，若发生了 rebalance，各个consumer收到的响应中会包含 REBALANCE_IN_PROGRESS 标识，这样各个consumer就知道已经发生了rebalance，同时 GroupCoordinator 也知道了各个consumer的存活情况。
 
 这个值必须设置的小于 ``session.timeout.ms``，因为：
@@ -52,7 +68,7 @@ GroupCoordinator检测consumer发生崩溃所需的时间。一个consumer group
 
 通常设置的值要低于session.timeout.ms的1/3。（默认值是：3000ms）
 
-<font color='red'>以上两个参数的区别与联系：</font>
+**以上两个参数的区别与联系：**
 ```
 session.timeout.ms是个"逻辑"指标，它指定了一个阈值---10秒，在这个阈值内如果coordinator未收到consumer的任何消息，那coordinator就认为consumer挂了。
 
@@ -60,25 +76,25 @@ session.timeout.ms是个"逻辑"指标，它指定了一个阈值---10秒，在�
 ```  
 
 
-<font color='blue' size='4'><B>connections.max.idle.ms</B></font>
+**connections.max.idle.ms**  
+
 这是一个容易忽略的参数。经常有用户抱怨在生产环境下周期性地观测到请求平均处理时间在飘升，这很有可能是因为 Kafka 会定期地关闭空闲 Socket 连接导致下次 consumer 处理请求时需要重新创建连向 broker 的 Socket 连接 。
 
 当前默认值是 9min，如果用户实际环境中不在乎这些Socket资源开销，比较推荐设置该参数值为-1 ，即不要关闭这些空闲连接。
 
 
-<font color='blue' size='4'><B>isolation.level</B></font>
+**isolation.level**  
+
 参数用来配置消费者的事务隔离级别，默认是``read_uncommitted``。
 
 
 
 
-
-
-### 4.2.2 KafkaConsumer()
+<h2 id="4.2">4.2 KafkaConsumer()</h2>
 
 ![avatar](/consumerarch.jpeg)
 
-<font size='4' color='blue'><B>client.id</B></font>
+**client.id**  
 
 如果没有指定 ``client.id``，则根据以下规则自动生成：
 ```
@@ -87,7 +103,7 @@ String generatedClientId = String.format("consumer-%s-%s", groupId, groupInstanc
 configs.put("client.id", generatedClientId);
 ```
 
-<font size='4' color='blue'><B>SubscriptionState</B></font>
+**SubscriptionState**  
 
 设置 offsetReset 策略（具体作用请看上面 ``auto.offset.reset`` 参数说明）并实例化 SubscriptionState：
 ```
@@ -139,16 +155,19 @@ topic分区对应的状态信息包含:
   - offsetEpoch
   - currentLeader
 
-此外，我们能够关注到三个 Long 类型的对象：``highWatermark`` 、``logStartOffset`` 和 ``lastStableOffset``。这三个对象是做什么的呢？  
+**此外，我们能够关注到三个 Long 类型的对象：``highWatermark`` 、``logStartOffset`` 和 ``lastStableOffset``。这三个对象是做什么的呢？**  
 
-- <B>logStartOffset</B>
+- **logStartOffset**  
+
 日志文件的起始偏移量，等于第一个日志segment的 baseOffset，但这并不是绝对的，logStartOffset 的值可以通过 DeleteRecordsRequest 请求(比如使用 KafkaAdminClient 的 deleteRecords()方法、使用 ``kafka-delete-records.sh`` 脚本、日志的清理和截断等操作进行修改。
 
-- <B>lastStableOffset</B>
+- **lastStableOffset**  
+
 这是read_committed 级别的consumer能消费到的最大位置。
 对于同一个TopicPartition，其offset小于LSO的所有transactional message的状态都已确定，要不就是committed，要不就是aborted。而broker对于read_committed的consumer，只提供offset小于lastStableOffset的消息。这样就避免了consumer收到状态不确定的消息。
 
-- <B>highWatermark</B>
+- **highWatermark**  
+
 这是read_uncommitted 级别的consumer能消费到的最大位置。
 小于highWatermark值的所有消息都被认为是“已备份”的（replicated）。
 ```
@@ -163,19 +182,21 @@ topic分区对应的状态信息包含:
 这时新的Leader副本有消息写入，也能够从HW代表的偏移量开始消费，不会存在偏移量比预想中的大，导致消息不能被消费的情况发生。
 ```
 
-<font color='red'>highWatermark 和 lastStableOffset 的区别如下：</font>
+**highWatermark 和 lastStableOffset 的区别如下：**  
+
 ```
 在开启Kafka事务时，生产者发送了若干消息（比如msg1、msg2、msg3）到broker中，如果生产者没有提交事务（执行commitTransaction）：
 （1）对于isolation.level = read_committed的消费者而言是看不到这些消息的
 （2）对于isolation.level = read_uncommitted则可以看到。
 ```
 
-- <B>logEndOffset</B>
+- **logEndOffset**  
+
 这个是在 ReplicaState中的一个对象，拿出来一起说。
 它表示日志末端位移，下一条待写入消息offset，partition的log最后一条消息offset+1。注意是下一条消息！也就是说，如果LEO=10，那么表示该副本保存了10条消息，位移值范围是[0, 9]。
 partition对应ISR中 LEO=highWatermark。
 
-<font color='red'>计算 lag 时，不同隔离级别的计算方式不同：</font>
+**计算 lag 时，不同隔离级别的计算方式不同：**
 ```
 synchronized Long partitionLag(TopicPartition tp, IsolationLevel isolationLevel) {
     SubscriptionState.TopicPartitionState topicPartitionState = this.assignedState(tp);
@@ -193,14 +214,14 @@ synchronized Long partitionLag(TopicPartition tp, IsolationLevel isolationLevel)
 
 
 
-<font size='4' color='blue'><B>ConsumerNetworkClient</B></font>
+**ConsumerNetworkClient**  
 
 实例化ConsumerNetworkClient，对NetworkClient的封装，实现网络IO。（参考KafkaProducer章节）
 ```
 this.client = new ConsumerNetworkClient(logContext, netClient, this.metadata, this.time, this.retryBackoffMs, config.getInt("request.timeout.ms"), heartbeatIntervalMs);
 ```
 
-<font size='4' color='blue'><B>ConsumerPartitionAssignor</B></font>
+**ConsumerPartitionAssignor**  
 
 实例化 ConsumerPartitionAssignor，用于给Consumer分配分区:
 ```
@@ -211,7 +232,7 @@ this.assignors = PartitionAssignorAdapter.getAssignorInstances(config.getList("p
 ![avatar](/consumerAssign.png)
 
 分区分配策略通过 ``partition.assignment.strategy`` 设置，总共有以下几种：
-- <font color='blue'><B>RangeAssignor</B></font>（默认值）  
+- **RangeAssignor**（默认值）  
 
 RangeAssignor策略的原理是按照消费者总数和分区总数进行整除运算来获得一个跨度，然后将分区按照跨度进行平均分配，以保证分区尽可能均匀地分配给所有的消费者。  
 
@@ -244,9 +265,9 @@ for(int n = consumersForTopic.size(); i < n; ++i) {
 消费者C0：t0p0、t0p1、t1p0、t1p1
 消费者C1：t0p2、t1p2
 ```
-<font color='red'>可以明显的看到这样的分配并不均匀，如果将类似的情形扩大，有可能会出现部分消费者过载的情况。</font>
+**可以明显的看到这样的分配并不均匀，如果将类似的情形扩大，有可能会出现部分消费者过载的情况。**
 
-- <font color='blue'><B>RoundRobinAssignor</B></font>  
+- **RoundRobinAssignor** 
 
 RoundRobinAssignor策略的原理是将消费组内所有消费者以及消费者所订阅的所有topic的partition按照字典序排序，然后通过轮询方式逐个将分区以此分配给每个消费者。
 
@@ -262,10 +283,10 @@ RoundRobinAssignor策略的原理是将消费组内所有消费者以及消费�
 对于订阅组内消费者订阅Topic不一致的情况：假设有三个消费者分别为C0、C1、C2，有3个Topic T0、T1、T2，分别拥有1、2、3个分区，并且C0订阅T0，C1订阅T0和T1，C2订阅T0、T1、T2，那么RoundRobinAssignor的分配结果如下：
 ![avatar](/rrassign.jpeg)
 
-<font color='red'>看上去分配已经尽量的保证均衡了，不过可以发现C2承担了4个分区的消费而C1订阅了T1，是不是把T1P1交给C1消费能更加的均衡呢？</font>
+**看上去分配已经尽量的保证均衡了，不过可以发现C2承担了4个分区的消费而C1订阅了T1，是不是把T1P1交给C1消费能更加的均衡呢？**
 
 
-- <font color='blue'><B>StickyAssignor</B></font>
+- **StickyAssignor**
 
 无论是RangeAssignor，还是RoundRobinAssignor，当前的分区分配算法都没有考虑上一次的分配结果。
 
@@ -311,7 +332,7 @@ StickyAssignor分区策略遵循以下原则：
 从分配结果可以看出，StickyAssignor 是比 RangeAssignor 和RoundRobinAssignor更好的分配方式（当然它的实现也更加的复杂）。
 
 
-<font size='4' color='purple'><B>ConsumerCoordinator</B></font>
+**ConsumerCoordinator**
 
 实例化ConsumerCoordinator。ConsumerCoordinator 负责和 GroupCoordinator（server端）通讯，例如在leader选举、入组、分区分配等过程。
 消费者的 ConsumerCoordintor 只是和服务端的 GroupCoordinator 通信的介质，GroupCoordinator的解析请参考《Broker架构》章节中的描述。
@@ -319,7 +340,7 @@ StickyAssignor分区策略遵循以下原则：
 this.coordinator = !this.groupId.isPresent() ? null : new ConsumerCoordinator(groupRebalanceConfig, logContext, this.client, this.assignors, this.metadata, this.subscriptions, this.metrics, metricGrpPrefix, this.time, enableAutoCommit, config.getInt("auto.commit.interval.ms"), this.interceptors, config.getBoolean("internal.throw.on.fetch.stable.offset.unsupported"));
 ```
 
-<font size='4' color='purple'><B>Fetcher</B></font>
+**Fetcher**
 
 实例化Fetcher。KafkaConsumer 通过 Fetcher 从 Broker 获取消息，Fetcher的主要工作就是发送FetchRequest请求，获取指定的消息集合，处理FetchResponse，更新消费位置。(底层通过网络组件 NetworkClient 和 Broker 完成交互)
 
@@ -330,10 +351,12 @@ this.fetcher = new Fetcher(logContext, this.client, config.getInt("fetch.min.byt
 更多细节可以往下看 poll() 方法的源码章节。
 
 
-### 4.2.3 subscribe()
+<h2 id="4.3">4.3 subscribe()</h2>  
+
 ``
 KafkaConsumer.java
-``
+``  
+
 ```
 public void subscribe(Collection<String> topics, ConsumerRebalanceListener listener) {
     // 判断客户端是否关闭
@@ -382,7 +405,8 @@ public void subscribe(Collection<String> topics, ConsumerRebalanceListener liste
 }
 ```
 
-### 4.2.4 poll()
+<h2 id="4.4">4.4 poll()</h2>  
+
 ```
 private ConsumerRecords<K, V> poll(Timer timer, boolean includeMetadataInTimeout) {
 
@@ -452,7 +476,8 @@ private ConsumerRecords<K, V> poll(Timer timer, boolean includeMetadataInTimeout
 
 poll时如果拿到数据了，会将剩余的请求发送出去来实现pipelining的目的。
 
-我们再来看看 pollForFetches 方法。
+我们再来看看 pollForFetches 方法。  
+
 ```
 private Map<TopicPartition, List<ConsumerRecord<K, V>>> pollForFetches(Timer timer) {
     long pollTimeout = this.coordinator == null ? timer.remainingMs() : Math.min(this.coordinator.timeToNextPoll(timer.currentTimeMs()), timer.remainingMs());
@@ -474,7 +499,8 @@ private Map<TopicPartition, List<ConsumerRecord<K, V>>> pollForFetches(Timer tim
         return this.fetcher.fetchedRecords();
     }
 }
-```
+```  
+
 主要流程如下：
 - 调用 fetcher.fetchedRecords() 获取通过上面提到的异步操作拉取回来的消息数据，如果有的话直接返回（不超过 ``max.poll.records``）
 - 如果没有已拉取回来的消息数据，则调用 fetcher.sendFetches() 准备拉取请求。
@@ -482,7 +508,8 @@ private Map<TopicPartition, List<ConsumerRecord<K, V>>> pollForFetches(Timer tim
 
 来看看 ``fetcher.sendFetches()``。  
 
-这个方法完成了从服务端拉取消息的动作，主要使用了Fetcher和ConsumerNetworkClient两个组件。Fetcher负责准备好拉取消息的request、处理response，并且把消息转化为对调用者友好的格式。ConsumerNetworkClient负责发送请求、接收响应，也就是网络IO工作。
+这个方法完成了从服务端拉取消息的动作，主要使用了Fetcher和ConsumerNetworkClient两个组件。Fetcher负责准备好拉取消息的request、处理response，并且把消息转化为对调用者友好的格式。ConsumerNetworkClient负责发送请求、接收响应，也就是网络IO工作。  
+
 ```
 public synchronized int sendFetches() {
     this.sensors.maybeUpdateAssignment(this.subscriptions);
@@ -546,12 +573,14 @@ public synchronized int sendFetches() {
 
     return fetchRequestMap.size();
 }
-```
+```  
+
 在 prepareFetchRequests() 方法中，会遍历 nextInLineRecords 和 completedFetches 看是否包含当前请求的topicPartition信息，如果没有则准备好相应的请求。其中：
 - <B>completedFetches</B>：每个FetchResponse首先会转换成CompletedFetch对象进入此队列缓存，此时并未解析消息。
 - <B>nextInLineRecords</B>：保存了FetchResponse解析之后的结果集。
 
-此时我们可以再回过头去看 fetcher.fetchedRecords() 的过程：
+此时我们可以再回过头去看 fetcher.fetchedRecords() 的过程：  
+
 ```
 public Map<TopicPartition, List<ConsumerRecord<K, V>>> fetchedRecords() {
     Map<TopicPartition, List<ConsumerRecord<K, V>>> fetched = new HashMap();
@@ -616,12 +645,14 @@ public Map<TopicPartition, List<ConsumerRecord<K, V>>> fetchedRecords() {
 
     return fetched;
 }
-```
+```  
+
 可以看到 fetchedRecords() 先会从 nextInLineRecords 取消息，没有的话再从 completedFetches 取消息并加工处理。
 
 
-### 4.2.5 close()
-如果设置了 ``enable.auto.commit = true``，那么在 ``close`` 的时候会自动提交所有已消费但未commit的offset。
+<h2 id="4.5">4.5 close()</h2>  
+
+如果设置了 ``enable.auto.commit = true``，那么在 ``close`` 的时候会自动提交所有已消费但未commit的offset。  
 
 ```
 public void close(Timer timer) {
