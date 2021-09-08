@@ -117,14 +117,15 @@ ZooKeeper集群地址，如：xx.xx.xx.001:2181,xx.xx.xx.002:2181,xx.xx.xx.001:2
 cd $KAFKA_HOME/bin
 ./kafka-topics.sh  --zookeeper 10.177.114.203:2181 --list
 ```
-![avatar](/topiclist.png)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/topiclist.png)
 
-<font color='blue' size='4'><B>查看topic信息</B></font>
+
+**查看topic信息**
 ```
 cd $KAFKA_HOME/bin
 ./kafka-topics.sh  --zookeeper 10.177.114.203:2181 --topic mq-kafka-demo-1 --describe
 ```
-![avatar](/topicdescribe.png)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/topicdescribe.png)
 
 解释：
 - ReplicationFactor：kafka分区副本数，当值为3时，表示一共有3份数据（其中2个为副本），如果此时有3个broker，则每个broker上都有3个分区的1份数据，如下：
@@ -144,7 +145,7 @@ borker2 partition2 partition0 partition1
 cd $KAFKA_HOME/bin
 ./kafka-consumer-groups.sh --bootstrap-server 10.177.114.203:9092 --list
 ```
-![avatar](/consumerlist.png)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/consumerlist.png)
 
 
 **查看consumer信息**
@@ -153,7 +154,7 @@ cd $KAFKA_HOME/bin
 cd $KAFKA_HOME/bin
 ./kafka-consumer-groups.sh --bootstrap-server 10.177.114.203:9092 --describe --group group-1
 ```
-![avatar](/consumerdescribe.png)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/consumerdescribe.png)
 
 解释：
 - current-offset：consumer group 最后一次提交的offset
@@ -167,4 +168,4 @@ cd $KAFKA_HOME/bin
 cd $KAFKA_HOME/bin
 ./kafka-consumer-groups.sh --bootstrap-server 10.177.114.203:9092 --describe --group group-1 --members
 ```
-![avatar](/groupmember.png)
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/groupmember.png)
