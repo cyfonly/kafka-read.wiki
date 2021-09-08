@@ -15,7 +15,7 @@
 
 ![](https://github.com/cyfonly/kafka-read/blob/main/pictures/broker.png)
 
-<h2 id="2.1">ZoooKeeper节点信息</h2>  
+<h2 id="2.1">2.1 ZoooKeeper节点信息</h2>  
 网上搜索 “kafka 2.8.0”，在首页会出现一堆文章说 2.8.0版本的kafka已经去除了对Zookeeper的依赖，如：
 ![avatar](/cutzk.png)
 
@@ -68,10 +68,10 @@
 2、Server端通过GroupCoordinator对消费者进行管理
 ```
 
-<h2 id="2.2">GroupCoordinator</h2>
+<h2 id="2.2">2.2 GroupCoordinator</h2>
 每个Broker上都有一个GroupCoordinator实例，管理 consumer 的 rebalance 和 offset。
 
-<h3 id="2.2.1">rebalance</h3>
+<h3 id="2.2.1">2.2.1 rebalance</h3>
 以下情况会进行rebalance：  
 
 - 有新的consumer加入
@@ -81,7 +81,7 @@
 - topic的partition数量变化
 
 
-<font color='red'>具体的分区策略见《Consumer源码解析》。</font>
+**PS：具体的分区策略见《Consumer源码解析》。**
 
 下面来说说为什么kafka摈弃了之前通过ZooKeeper来管理consumer和offset信息，而选择在server端实现GroupCoordinator来管理：
 ```
@@ -91,7 +91,7 @@
 （3）由于consumer彼此独立，每个consumer都不知道其他consumer是否rebalance成功，可能会导致consumer group消费不正确。
 ```
 
-<h3 id="2.2.2">Coordinator分配</h3>
+<h3 id="2.2.2">2.2.2 Coordinator分配</h3>
 对于每一个Consumer Group，Kafka集群为其从broker集群中选择一个broker作为其GroupCoordinator。（ConsumerCoordinator是KafkaConsumer的一个成员，只负责与GroupCoordinator通信）
 
 选择GroupCoordinator的实现如下：
@@ -111,7 +111,7 @@ partition-N 所在的leader就是该group对应的GroupCoordinator
 
 关于这个, Kafka的官方文档有详细的分析。其中一个重要原因是为了灵活性：如果让server分配，一旦需要新的分配策略，server集群要重新部署，这对于已经在线上运行的集群来说，代价是很大的；而让client分配，server集群就不需要重新部署了。
 
-<h2 id="2.3">高可用保障</h2>
+<h2 id="2.3">2.3 高可用保障</h2>
 kafka通过以下几方面保障服务和消息可靠性：  
 
 **partition**
