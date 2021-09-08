@@ -1,11 +1,15 @@
+
+
 ```
 基于kafka-2.8.0
 ```
 
-## 三、Producer
+<h1 id="3">三、Producer源码解析</h1>
 
-### 3.1 核心参数
-<font color='blue' size='4'><B>acks</B></font>
+<h2 id="3.1">3.1 核心参数</h2>  
+
+**acks**  
+
 用于控制Producer生产消息的持久性。
 
 当 producer 发送一条消息给 Kafka 集群时，这条消息会被发送到指定 topic 分区 leader 所在的 broker 上，producer 等待从该 leader broker 返回消息的写入结果（有超时时间）以确定消息被成功提交。
@@ -20,14 +24,16 @@
 - acks=all
 这个配置意味着leader会等待所有的follower同步完成（写入各自的本地日志）。这个确保消息不会丢失，除非kafka集群中所有机器挂掉。这是最强的可用性保证。
 
-<font color='blue' size='4'><B>retries</B></font>
+**retries**  
+
 配置为大于0的值的话，客户端会在消息发送失败时重新发送。
 
-<font color='blue' size='4'><B>max.in.flight.requests.per.connection</B></font>
+**max.in.flight.requests.per.connection**  
+
 指定了producer收到服务器响应之前可以发送多少个消息。它的值越高，将会消耗更多的内存，不过也会提升吞吐量。
 设置为1，可以保证消息是按照发送的顺序写入服务器（即使发生了重试）。
 
-<font color='red'>特别需要注意以上两个参数之间的相互影响，如下：</font>
+**特别需要注意以上两个参数之间的相互影响，如下：**
 ```
 kafka可以保证一个分区内的消息是有序的，如果生产者按照一定的顺序发送消息，那么broker会按照这个顺序将他们写到分区中，消费者也会按照同样的顺序消费他们。
 
@@ -36,32 +42,36 @@ kafka可以保证一个分区内的消息是有序的，如果生产者按照一
 所以如果对于顺序有着严格要求，最好将 max.in.flight.requests.per.connection 设置为1，将retries设置大于1的数。这样即使发生重试，也不会打乱消息的先后顺序。
 ```  
 
-<font color='blue' size='4'><B>buffer.memory</B></font>
+**buffer.memory**  
+
 kafka设计为异步发送架构：通过KafkaProducer发送出去的消息都是先进入到客户端本地的内存缓冲里，然后把很多消息收集成一个一个的Batch，再发送到Broker。
 此参数用于控制客户端缓存未发送消息的总的内存大小。当达到最大值时，producer将会阻塞后续的发送请求，直到``max.block.ms``超时后抛出异常。
 
-<font color='blue' size='4'><B>batch.size</B></font>
+**batch.size**  
+
 为了提升吞吐量，当多条消息需要发送到同一个topic分区时，生产者会尝试合并网络请求，到达设置的batch大小时一起发送。
 
-<font color='blue' size='4'><B>linger.ms</B></font>
+**linger.ms**  
+
 控制消息发送延时。
 - 0：到了时间就发出去，不管有没有到batch.size
 - 大于0：延迟指定时间后再发送
 
-<font color='red'>以上两个参数相互影响，如下：</font>
+**以上两个参数相互影响，如下：**
 ```
 同时设置 batch.size 和 linger.ms，哪个条件先满足就都会将消息发送出去。
 需要考虑高吞吐量与及时性的平衡。
 ```
 
-<font color='blue' size='4'><B>max.request.size</B></font>
+**max.request.size**  
+
 该设置将限制生产者将在单个请求中发送的batch数，以避免发送大请求。 这实际上也是最大未压缩 producerBatch 大小的上限。
 
-<font color='red'>通过以下 精简的Producer发送过程 有助于理解上面的参数：</font>
+**通过以下 精简的Producer发送过程 有助于理解上面的参数：**
 ![avatar](/producerflow.png)
 
 
-### 3.2 KafkaProducer()
+<h2 id="3.2">3.2 KafkaProducer()</h2>
 
 ![avatar](/kafkaProducer.png)
 
@@ -96,7 +106,7 @@ this.partitioner = (Partitioner)config.getConfiguredInstance("partitioner.class"
 - 指定了分区key，则对key值进行hash后基于``分区总数``取余
 - 未指定分区key，则采用粘性分区算法：通过一个随机数对``可用分区数``或者``分区总数``取余（具体往下看源码说明），并缓存，确保该Producer在运行期间发送消息到同一个分区
 
-<font color='red'>注意：取余的基数是不同的（分区总数、可用分区数），请仔细思考效果差别，以及为什么这么设计。</font>
+**注意：取余的基数是不同的（分区总数、可用分区数），请仔细思考效果差别，以及为什么这么设计。**
 
 ``DefaultPartitioner.java``
 ```
@@ -428,7 +438,7 @@ public void setSend(NetworkSend send) {
 Kafka定义的 Selector 是 Kafka 对于 java 原生的 Selector 的功能增强，用于满足 Kafka 的具体需求。核心是利用 NetworkSend、NetworkReceive 与 KafkaChannel 这些 Kafka 定义的模型，完成 I/O 读写操作。归根结底，使用 nio 的Channel 与 ByteBuffer 交互完成更底层的读写操作。
 
 
-### 3.3 send()
+<h2 id="3.3">3.3 send()</h3>
 
 ![avatar](/producerSend.png)
 
@@ -722,8 +732,9 @@ public FutureRecordMetadata tryAppend(long timestamp, byte[] key, byte[] value, 
 
 
 
-### 3.4 事务
-kafka支持事务，在 ``kafkaProducer``构造方法中就可以看到实例化了一个 transactionManager：
+<h2 id="3.4">3.4 事务</h2>
+kafka支持事务，在 ``kafkaProducer``构造方法中就可以看到实例化了一个 transactionManager：  
+
 ```
 this.transactionManager = this.configureTransactionState(config, logContext);
 ```
@@ -733,26 +744,30 @@ kafka事务主要应用在以下两种场景中：
 - 先消费一个topic，处理后发到另一个topic，要求同时成功或失败
 
 
-#### 相关参数
+<h3 id="3.4.1">3.4.1 相关参数</h3>
 
 在Producer中，与事务相关的参数如下：
 
-<font color='blue' size='4'><B>enable.idempotence</B></font>
+**enable.idempotence**  
+
 非必须，但是需要注意：
 - 如果未显式设定值，则必须显式设定``transactional.id``的值，此时``enable.idempotenc``值被设置为 true
 - 如果显式设定值，则值必须为 true
 
-<font color='blue' size='4'><B>transactional.id</B></font>
+**transactional.id**  
+
 事务ID
 
-<font color='blue' size='4'><B>transaction.timeout.ms</B></font>
+**transaction.timeout.ms**  
+
 事务超时时间
 
-<font color='blue' size='4'><B>retry.backoff.ms</B></font>
+**retry.backoff.ms**  
+
 事务重试退避时间
 
 
-#### 状态机
+<h3 id="3.4.2">3.4.2 状态机</h3>
 
 Producer 调用 initTransactions() 方法，开始初始化事务相关的内容，比如发送 InitProducerIdRequest 请求，状态从 UNINITIALIZED 转换成 INITIALIZING：
 ```
@@ -836,5 +851,6 @@ public synchronized TransactionalRequestResult beginAbort() {
 }
 ```
 
-状态流转如下图所示：
+状态流转如下图所示：  
+
 ![avatar](/txnstatus.png)
