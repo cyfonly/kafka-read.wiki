@@ -16,8 +16,9 @@
 ![](https://github.com/cyfonly/kafka-read/blob/main/pictures/broker.png)
 
 <h2 id="2.1">2.1 ZoooKeeper节点信息</h2>  
-网上搜索 “kafka 2.8.0”，在首页会出现一堆文章说 2.8.0版本的kafka已经去除了对Zookeeper的依赖，如：
-![avatar](/cutzk.png)
+网上搜索 “kafka 2.8.0”，在首页会出现一堆文章说 2.8.0版本的kafka已经去除了对Zookeeper的依赖，如：  
+
+![](https://github.com/cyfonly/kafka-read/blob/main/pictures/cutzk.png)
 
 <font color='red'>实际上，2.8.0中的“去ZooKeeper”只是抢险体验，并不是正式发布的版本特性，尚不能用于生产环境：</font>
 
